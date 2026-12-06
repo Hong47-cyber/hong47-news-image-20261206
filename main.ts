@@ -2,9 +2,9 @@
 // image (entry.png, next to this file) to the grader's output folder.
 //
 // The picture itself is the entry; this program only copies it and checks
-// it against the gate first (PNG, at most 1 MiB, at most 1024x1024, whole
-// file ending in IEND). A problem is reported on stderr and the copy still
-// happens, so a local run shows the problem instead of failing silently.
+// it against the gate first (PNG, at most 1 MiB, exactly 1024x1024, whole
+// file ending in IEND). A failed check is reported on stderr and the
+// program exits non-zero without copying, so a bad image never ships.
 //
 // Local check:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
@@ -30,8 +30,8 @@ function checkPng(buf: Buffer) {
     buf.length >= 12 && buf.subarray(buf.length - 8, buf.length - 4).equals(Buffer.from("IEND"));
   if (!endsInIend) return { ok: false, why: "truncated (no IEND)" };
   if (total > 1048576) return { ok: false, why: `${total} bytes > 1 MiB` };
-  if (w > 1024 || h > 1024) return { ok: false, why: `${w}x${h} > 1024x1024` };
-  return { ok: true, why: `${total} bytes, ${w}x${h}, whole PNG` };
+  if (w !== 1024 || h !== 1024) return { ok: false, why: `${w}x${h} is not 1024x1024` };
+  return { ok: true, why: `${total} bytes, ${w}x${h} pixels, whole PNG` };
 }
 
 const verdict = checkPng(bytes);
@@ -39,6 +39,7 @@ if (verdict.ok) {
   console.error(`entry.png OK: ${verdict.why}`);
 } else {
   console.error(`entry.png FAIL: ${verdict.why}`);
+  process.exit(1);
 }
 
 copyFileSync(here, dest);
