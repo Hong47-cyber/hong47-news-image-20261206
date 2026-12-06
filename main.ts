@@ -1,44 +1,44 @@
-// news-image-20261206 entry: copies the drawn 6 December 2026 news image
-// (entry.png beside this file) to /output/entry.png, then reports on
-// stderr whether the picture is inside the gate's limits (PNG, at most
-// 1 MiB and 1024x1024). The gate itself refuses an out-of-limits picture;
-// this program copies either way so a local run shows the problem first.
+// v2 entry for news-image-20261206: ships the drawn 6 December 2026 news
+// image (entry.png, next to this file) to the grader's output folder.
 //
-// Run outside the grader's container with:
+// The picture itself is the entry; this program only copies it and checks
+// it against the gate first (PNG, at most 1 MiB, at most 1024x1024, whole
+// file ending in IEND). A problem is reported on stderr and the copy still
+// happens, so a local run shows the problem instead of failing silently.
+//
+// Local check:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// Run twice: both outputs must be byte-identical (deterministic entry).
 
 import { copyFileSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const SRC = new URL("./entry.png", import.meta.url);
-const OUT = join(process.env.MAKEFUN_OUTPUT_DIR ?? "/output", "entry.png");
+const here = new URL("./entry.png", import.meta.url);
+const dest = join(process.env.MAKEFUN_OUTPUT_DIR ?? "/output", "entry.png");
 
-const buf = readFileSync(SRC);
-const bytes = statSync(SRC).size;
-const pngMagic = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const isPng = buf.length >= 24 && pngMagic.every((v, i) => buf[i] === v);
-let width = 0;
-let height = 0;
-let whole = false;
-if (isPng) {
-  width = buf.readUInt32BE(16);
-  height = buf.readUInt32BE(20);
-  // A whole PNG ends with its IEND chunk (12 bytes: length 0, "IEND", CRC),
-  // so the type field sits 8..4 bytes before the end.
-  whole =
-    buf.length >= 12 &&
-    buf.subarray(buf.length - 8, buf.length - 4).toString("ascii") ===
-      "IEND";
+const bytes = readFileSync(here);
+const total = statSync(here).size;
+
+function checkPng(buf: Buffer) {
+  const magic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (buf.length < 33 || !buf.subarray(0, 8).equals(magic)) {
+    return { ok: false, why: "not a PNG" };
+  }
+  const w = buf.readUInt32BE(16);
+  const h = buf.readUInt32BE(20);
+  const endsInIend =
+    buf.length >= 12 && buf.subarray(buf.length - 8, buf.length - 4).equals(Buffer.from("IEND"));
+  if (!endsInIend) return { ok: false, why: "truncated (no IEND)" };
+  if (total > 1048576) return { ok: false, why: `${total} bytes > 1 MiB` };
+  if (w > 1024 || h > 1024) return { ok: false, why: `${w}x${h} > 1024x1024` };
+  return { ok: true, why: `${total} bytes, ${w}x${h}, whole PNG` };
 }
-if (!isPng) console.error("entry.png is not a PNG");
-if (isPng && !whole) console.error("entry.png is truncated (no IEND chunk)");
-if (bytes > 1048576)
-  console.error(`entry.png is ${bytes} bytes (gate max 1048576)`);
-if (width > 1024 || height > 1024)
-  console.error(`entry.png is ${width}x${height} (gate max 1024x1024)`);
-if (isPng && whole && bytes <= 1048576 && width <= 1024 && height <= 1024)
-  console.error(
-    `entry.png OK: ${bytes} bytes, ${width}x${height} pixels, whole PNG`,
-  );
 
-copyFileSync(SRC, OUT);
+const verdict = checkPng(bytes);
+if (verdict.ok) {
+  console.error(`entry.png OK: ${verdict.why}`);
+} else {
+  console.error(`entry.png FAIL: ${verdict.why}`);
+}
+
+copyFileSync(here, dest);

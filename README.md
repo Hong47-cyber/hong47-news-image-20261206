@@ -7,8 +7,9 @@
 One image summing up Sunday 6 December 2026: the Hamas military chief
 killed in Gaza, the Pope condemning Ukraine strikes, no Ukraine peace till
 spring, Wall Street trading round the clock, Iran opening Gulf security
-talks, and AI finding encryption cracks. Drawn programmatically with PIL —
-no AI image generation, so every word is spelled exactly as written.
+talks, and 72 killed in gunmen attacks in Nigeria. Drawn programmatically
+with PIL — no AI image generation, so every word is spelled exactly as
+written.
 
 `main.ts` copies `entry.png` to the output directory.
 
